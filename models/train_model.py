@@ -10,9 +10,10 @@ from sklearn.ensemble import GradientBoostingRegressor, RandomForestRegressor
 from sklearn.linear_model import Ridge
 from sklearn.metrics import r2_score, mean_absolute_error
 
-PROCESSED_DATA_PATH = "data/processed/cleaned_unicorns.csv"
-MODEL_SAVE_PATH = "models/valuation_pipeline.pkl"
-RESULTS_DATA_PATH = "data/processed/unicorns_with_predictions.csv"
+BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+PROCESSED_DATA_PATH = os.path.join(BASE_DIR, "data", "processed", "cleaned_unicorns.csv")
+MODEL_SAVE_PATH = os.path.join(BASE_DIR, "models", "valuation_pipeline.pkl")
+RESULTS_DATA_PATH = os.path.join(BASE_DIR, "data", "processed", "unicorns_with_predictions.csv")
 
 def train_and_evaluate():
     df = pd.read_csv(PROCESSED_DATA_PATH)
@@ -101,8 +102,12 @@ def train_and_evaluate():
 
     df["efficiency_tier"] = df["residual_pct"].apply(categorize_efficiency)
 
-    df.to_csv(RESULTS_DATA_PATH, index=False)
-    print(f"\nAugmented dataset with predictions saved to {RESULTS_DATA_PATH}!")
+    try:
+        os.makedirs(os.path.dirname(RESULTS_DATA_PATH), exist_ok=True)
+        df.to_csv(RESULTS_DATA_PATH, index=False)
+        print(f"\nAugmented dataset with predictions saved to {RESULTS_DATA_PATH}!")
+    except OSError as e:
+        print(f"\nWarning: could not write {RESULTS_DATA_PATH}: {e}")
 
     # Train Ridge pipeline for feature coefficient weights
     ridge_pipeline = Pipeline(steps=[("preprocessor", preprocessor), ("regressor", Ridge(alpha=1.0))])
@@ -135,9 +140,15 @@ def train_and_evaluate():
         "categorical_features": categorical_features
     }
 
-    with open(MODEL_SAVE_PATH, "wb") as f:
-        pickle.dump(bundle, f)
-    print(f"\nModel pipeline and metadata successfully saved to {MODEL_SAVE_PATH}!")
+    try:
+        os.makedirs(os.path.dirname(MODEL_SAVE_PATH), exist_ok=True)
+        with open(MODEL_SAVE_PATH, "wb") as f:
+            pickle.dump(bundle, f)
+        print(f"\nModel pipeline and metadata successfully saved to {MODEL_SAVE_PATH}!")
+    except OSError as e:
+        print(f"\nWarning: could not write {MODEL_SAVE_PATH}: {e}")
+
+    return bundle
 
 if __name__ == "__main__":
     train_and_evaluate()

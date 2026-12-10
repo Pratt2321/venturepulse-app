@@ -37,19 +37,27 @@ def load_data():
     df["map_bubble_size"] = np.log1p(df["valuation_b"]) * 5.0 + 3.0
     return df
 
+def _retrain_bundle():
+    """Train the valuation model bundle in the active runtime environment."""
+    import sys
+    if BASE_DIR not in sys.path:
+        sys.path.insert(0, BASE_DIR)
+    from models.train_model import train_and_evaluate
+    return train_and_evaluate()
+
 @st.cache_resource
 def load_model_bundle():
     path = get_valid_path(MODEL_PATHS)
-    if not os.path.exists(path):
-        import sys
-        if BASE_DIR not in sys.path:
-            sys.path.insert(0, BASE_DIR)
-        from models.train_model import train_and_evaluate
-        train_and_evaluate()
-        path = get_valid_path(MODEL_PATHS)
-    with open(path, "rb") as f:
-        bundle = pickle.load(f)
-    return bundle
+    if os.path.exists(path):
+        try:
+            with open(path, "rb") as f:
+                bundle = pickle.load(f)
+            if isinstance(bundle, dict) and "pipeline" in bundle:
+                return bundle
+        except Exception as e:
+            # Incompatible pickle (e.g. scikit-learn/numpy version mismatch): retrain cleanly.
+            print(f"Warning: failed to load {path} ({e}); retraining in current environment.")
+    return _retrain_bundle()
 
 def predict_valuation(
     tenure_years,
