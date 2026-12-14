@@ -1,0 +1,151 @@
+{
+  "dataset_summary": {
+    "total_unicorns": 1445,
+    "bay_area_count": 376,
+    "bay_area_pct": 26.02,
+    "is_ai_positive_count": 0
+  },
+  "ols_raw_vs_log": {
+    "raw_ols": {
+      "dollar_r2": -0.0338,
+      "dollar_rmse_m": 37325.61,
+      "negative_predictions": 342
+    },
+    "log_ols": {
+      "log_r2": 0.0238,
+      "log_rmse": 0.8263,
+      "dollar_r2": -0.0007,
+      "dollar_rmse_m": 36723.0,
+      "negative_predictions": 0
+    }
+  },
+  "cv_comparison": [
+    {
+      "model": "Baseline OLS (Log Target)",
+      "cv_r2_log": 0.0238,
+      "cv_rmse_log": 0.8263,
+      "std_log_error": 0.8266,
+      "cv_rmse_m": 36723.0,
+      "cv_r2_dollar": -0.0007
+    },
+    {
+      "model": "Ridge Regression (Tuned)",
+      "cv_r2_log": 0.0297,
+      "cv_rmse_log": 0.8237,
+      "std_log_error": 0.824,
+      "cv_rmse_m": 36782.23,
+      "cv_r2_dollar": -0.0039
+    },
+    {
+      "model": "Random Forest Regressor",
+      "cv_r2_log": 0.0802,
+      "cv_rmse_log": 0.802,
+      "std_log_error": 0.8023,
+      "cv_rmse_m": 36732.56,
+      "cv_r2_dollar": -0.0012
+    },
+    {
+      "model": "HistGradientBoosting Regressor",
+      "cv_r2_log": 0.0843,
+      "cv_rmse_log": 0.8002,
+      "std_log_error": 0.8005,
+      "cv_rmse_m": 36735.96,
+      "cv_r2_dollar": -0.0014
+    }
+  ],
+  "best_model": {
+    "model_name": "HistGradientBoosting Regressor",
+    "cv_r2_log": 0.0843,
+    "cv_rmse_log": 0.8002,
+    "cv_rmse_m": 36735.96,
+    "std_log_error": 0.8005,
+    "best_ridge_alpha": 100.0
+  },
+  "clustering": {
+    "tfidf_source": "clean_industry + select_investors tokens",
+    "tfidf_vocab_size": 300,
+    "pca_n_components": 2,
+    "pca_explained_variance_ratio": [
+      0.0597,
+      0.0493
+    ],
+    "pca_total_explained_variance": 0.109,
+    "silhouette_scores": {
+      "3": 0.6496,
+      "4": 0.6972,
+      "5": 0.7341,
+      "6": 0.7263,
+      "7": 0.6932,
+      "8": 0.6471
+    },
+    "optimal_k": 5,
+    "best_silhouette": 0.7341,
+    "cluster_summary": [
+      {
+        "cluster_id": 0,
+        "archetype_label": "C0: Enterprise Tech (Andreessen Horowitz)",
+        "count": 506,
+        "median_valuation_b": 2.0,
+        "mean_valuation_b": 7.65,
+        "dominant_industry": "Enterprise Tech",
+        "top_investor": "Andreessen Horowitz"
+      },
+      {
+        "cluster_id": 1,
+        "archetype_label": "C1: Financial Services (Andreessen Horowitz)",
+        "count": 660,
+        "median_valuation_b": 1.58,
+        "mean_valuation_b": 3.97,
+        "dominant_industry": "Financial Services",
+        "top_investor": "Andreessen Horowitz"
+      },
+      {
+        "cluster_id": 2,
+        "archetype_label": "C2: Industrials (CICC Capital)",
+        "count": 44,
+        "median_valuation_b": 1.5,
+        "mean_valuation_b": 2.16,
+        "dominant_industry": "Industrials",
+        "top_investor": "CICC Capital"
+      },
+      {
+        "cluster_id": 3,
+        "archetype_label": "C3: Enterprise Tech (1517 Fund)",
+        "count": 52,
+        "median_valuation_b": 1.4,
+        "mean_valuation_b": 2.27,
+        "dominant_industry": "Enterprise Tech",
+        "top_investor": "1517 Fund"
+      },
+      {
+        "cluster_id": 4,
+        "archetype_label": "C4: Industrials (Andreessen Horowitz)",
+        "count": 183,
+        "median_valuation_b": 2.0,
+        "mean_valuation_b": 3.58,
+        "dominant_industry": "Industrials",
+        "top_investor": "Andreessen Horowitz"
+      }
+    ],
+    "cv_impact": [
+      {
+        "model": "Ridge Regression (Tuned)",
+        "cv_r2_without_clusters": 0.0297,
+        "cv_r2_with_clusters": 0.0316,
+        "delta_cv_r2": 0.0019
+      },
+      {
+        "model": "Random Forest Regressor",
+        "cv_r2_without_clusters": 0.0802,
+        "cv_r2_with_clusters": 0.0732,
+        "delta_cv_r2": -0.0071
+      },
+      {
+        "model": "HistGradientBoosting Regressor",
+        "cv_r2_without_clusters": 0.0843,
+        "cv_r2_with_clusters": 0.0597,
+        "delta_cv_r2": -0.0246
+      }
+    ]
+  }
+}

@@ -3,8 +3,9 @@ import re
 import pandas as pd
 import numpy as np
 
-RAW_DATA_PATH = "data/raw/cbinsights_unicorns.csv"
-PROCESSED_DATA_PATH = "data/processed/cleaned_unicorns.csv"
+BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+RAW_DATA_PATH = os.path.join(BASE_DIR, "data", "raw", "cbinsights_unicorns.csv")
+PROCESSED_DATA_PATH = os.path.join(BASE_DIR, "data", "processed", "cleaned_unicorns.csv")
 
 # Comprehensive geocoding mapping for all cities and tech hubs worldwide (City, Country)
 CITY_COORDINATES = {
@@ -439,19 +440,17 @@ COUNTRY_FALLBACK_COORDINATES = {
 
 def clean_industry(ind):
     if pd.isna(ind):
-        return "Enterprise Tech"
+        return "Undisclosed"
     ind_s = str(ind).strip()
     if ind_s in ["Industrial", "Industrials"]:
         return "Industrials"
     elif ind_s in ["Health", "Healthcare & Life Sciences"]:
         return "Healthcare & Life Sciences"
-    elif ind_s == "West Palm Beach":
-        return "Enterprise Tech"
     elif ind_s in ["Insurance", "Financial Services"]:
         return "Financial Services"
-    elif ind_s in ["Consumer & Retail", "Media & Entertainment", "Enterprise Tech"]:
+    elif ind_s in ["Consumer & Retail", "Media & Entertainment", "Enterprise Tech", "Artificial Intelligence"]:
         return ind_s
-    return "Enterprise Tech"
+    return "Undisclosed"
 
 def get_hub_category(city, country):
     city_s = str(city).strip()
@@ -482,61 +481,71 @@ def get_hub_category(city, country):
     else:
         return "Global Other"
 
-AI_FRONTIER_COMPANIES = {
-    "Anthropic", "OpenAI", "DeepSeek", "Cognition", "Moonshot AI", "Databricks", 
-    "Scale AI", "Mistral AI", "Mistral", "xAI", "Cohere", "Perplexity", "Glean", 
-    "Harvey", "Adept", "Figure", "Groq", "Etched", "Stability AI", "ElevenLabs", 
-    "Character.ai", "Synthesia", "Runway", "Hugging Face", "Midjourney", "Anyscale",
-    "Together AI", "Poolside", "Cerebras Systems", "Shield AI", "Anduril"
-}
-
 def clean_and_process():
     print(f"Loading raw dataset from {RAW_DATA_PATH}...")
     df = pd.read_csv(RAW_DATA_PATH)
     print(f"Raw shape: {df.shape}")
-    # Deduplicate: remove exact copy-paste duplicate rows (Ramp, Invoca) while preserving legitimate homonyms
+    print(f"Raw columns: {list(df.columns)}")
+    text_desc_cols = [c for c in df.columns if any(k in c.lower() for k in ["desc", "summary", "about", "bio", "text"])]
+    print(f"Company description/text column exists: {bool(text_desc_cols)} ({text_desc_cols})")
+
+    # Missingness summary on raw data (before explicit 'Undisclosed' labeling)
+    raw_missing = df.isna().sum()
+    missing_summary = pd.DataFrame({
+        "column": raw_missing.index,
+        "missing_count": raw_missing.values,
+        "missing_pct": (raw_missing.values / len(df) * 100).round(2),
+    })
+    print("\n--- Raw Dataset Missingness Summary ---")
+    print(missing_summary.to_string(index=False))
+
+    # Deduplicate: remove exact duplicate rows (Ramp, Invoca) while preserving legitimate homonyms
     df = df.drop_duplicates().reset_index(drop=True)
-    print(f"Shape after deduplication: {df.shape}")
+    print(f"\nShape after deduplication: {df.shape}")
+
+    dedup_missing = df.isna().sum()
+    dedup_missing_summary = pd.DataFrame({
+        "column": dedup_missing.index,
+        "missing_count": dedup_missing.values,
+        "missing_pct": (dedup_missing.values / len(df) * 100).round(2),
+    })
+    print("\n--- Post-Deduplication Missingness Summary ---")
+    print(dedup_missing_summary.to_string(index=False))
 
     # 1. Clean Valuation
-    df["valuation_b"] = df["Valuation ($B)"].astype(str).str.replace("$", "").str.replace(",", "").astype(float)
+    df["valuation_b"] = df["Valuation ($B)"].astype(str).str.replace("$", "", regex=False).str.replace(",", "", regex=False).astype(float)
     df["valuation_m"] = df["valuation_b"] * 1000.0
 
-    # 2. Clean Dates and Unicorn Tenure
-    df["date_joined"] = pd.to_datetime(df["Date Joined"], errors="coerce")
-    df["year_joined"] = df["date_joined"].dt.year
-    # Impute missing years with median year
-    median_year = df["year_joined"].median()
-    df["year_joined"] = df["year_joined"].fillna(median_year).astype(int)
+    # 2. Clean Dates and Unicorn Tenure (parse mixed 2-digit and 4-digit year formats without median imputation)
+    df["date_joined"] = pd.to_datetime(df["Date Joined"], format="mixed", errors="coerce")
+    if df["date_joined"].isna().any():
+        bad_count = int(df["date_joined"].isna().sum())
+        raise ValueError(f"Unparseable Date Joined values found ({bad_count} rows); refusing silent median imputation.")
+    df["year_joined"] = df["date_joined"].dt.year.astype(int)
     # Calculate years active as unicorn up to current observation horizon (2026)
     df["tenure_years"] = (2026 - df["year_joined"]).clip(lower=0.5)
 
-    # 3. Clean Geography
-    df["Country"] = df["Country"].fillna("United States")
-    df["City"] = df["City"].fillna("Other / Remote")
-    df["country"] = df["Country"].str.strip()
-    df["city"] = df["City"].str.strip()
+    # 3. Clean Geography (explicit 'Undisclosed' labeling — no silent country/city imputation)
+    df["Country"] = df["Country"].fillna("Undisclosed")
+    df["City"] = df["City"].fillna("Undisclosed")
+    df["country"] = df["Country"].astype(str).str.strip().replace({"": "Undisclosed"})
+    df["city"] = df["City"].astype(str).str.strip().replace({"": "Undisclosed"})
     df["hub_category"] = df.apply(lambda r: get_hub_category(r["city"], r["country"]), axis=1)
 
     # 4. Clean Industry
     df["clean_industry"] = df["Industry"].apply(clean_industry)
 
-    # 5. Frontier AI / DeepTech Indicator
-    def detect_ai_frontier(comp, ind, investors):
-        comp_s = str(comp).strip()
-        if comp_s in AI_FRONTIER_COMPANIES:
-            return 1
-        name_lower = comp_s.lower()
-        if any(kw in name_lower for kw in ["ai", "robotics", "deep", "neural", "intelligence", "cognitive", "data"]):
-            if ind == "Enterprise Tech":
-                return 1
-        return 0
+    # 5. Unbiased AI Indicator based strictly on Industry (no hardcoded names, no name-substring matching)
+    df["is_ai"] = (df["Industry"].astype(str).str.strip() == "Artificial Intelligence").astype(int)
+    print(f"\nis_ai positive count (strict Industry == 'Artificial Intelligence'): {int(df['is_ai'].sum())} / {len(df)}")
 
-    df["is_ai_frontier"] = df.apply(lambda r: detect_ai_frontier(r["Company"], r["clean_industry"], r["Select Investors"]), axis=1)
-
-    # 6. Investor Signals & Network Capital
-    inv_series = df["Select Investors"].fillna("").astype(str)
-    df["investors_count"] = inv_series.apply(lambda x: len([s for s in x.split(",") if s.strip()]) if x else 1)
+    # 6. Investor Signals & Network Capital (explicit 'Undisclosed' labeling — no silent count=1 imputation)
+    df["Select Investors"] = df["Select Investors"].fillna("Undisclosed").astype(str).str.strip()
+    df.loc[df["Select Investors"] == "", "Select Investors"] = "Undisclosed"
+    inv_series = df["Select Investors"]
+    df["investors_count"] = inv_series.apply(
+        lambda x: 0 if x == "Undisclosed" else len([s for s in x.split(",") if s.strip()])
+    )
     
     df["has_sequoia"] = inv_series.str.contains("Sequoia", case=False).astype(int)
     df["has_a16z"] = inv_series.str.contains("Andreessen|a16z", case=False).astype(int)
@@ -572,11 +581,12 @@ def clean_and_process():
         else:
             # 2. Case-insensitive city search across all known hubs
             found = False
-            for (k_city, k_co), (k_lat, k_lon) in CITY_COORDINATES.items():
-                if c_city.lower() == k_city.lower():
-                    coords = (k_lat + np.random.uniform(-0.02, 0.02), k_lon + np.random.uniform(-0.02, 0.02))
-                    found = True
-                    break
+            if c_city != "Undisclosed":
+                for (k_city, k_co), (k_lat, k_lon) in CITY_COORDINATES.items():
+                    if c_city.lower() == k_city.lower():
+                        coords = (k_lat + np.random.uniform(-0.02, 0.02), k_lon + np.random.uniform(-0.02, 0.02))
+                        found = True
+                        break
             
             if not found:
                 # 3. Country fallback (placed in tech capital of that country)
@@ -587,11 +597,10 @@ def clean_and_process():
                     base_lat, base_lon = COUNTRY_FALLBACK_COORDINATES[c_city]
                     coords = (base_lat + np.random.uniform(-0.04, 0.04), base_lon + np.random.uniform(-0.04, 0.04))
                 else:
-                    # Safe global default (SF Bay Area)
-                    coords = (37.7749 + np.random.uniform(-0.03, 0.03), -122.4194 + np.random.uniform(-0.03, 0.03))
+                    coords = (np.nan, np.nan)
 
-        lats.append(round(coords[0], 4))
-        lons.append(round(coords[1], 4))
+        lats.append(round(coords[0], 4) if pd.notna(coords[0]) else np.nan)
+        lons.append(round(coords[1], 4) if pd.notna(coords[1]) else np.nan)
 
     df["latitude"] = lats
     df["longitude"] = lons
@@ -603,17 +612,24 @@ def clean_and_process():
     final_cols = [
         "Company", "valuation_b", "valuation_m", "clean_industry", "country", "city",
         "hub_category", "latitude", "longitude", "date_joined", "year_joined", "tenure_years",
-        "investors_count", "is_ai_frontier", "has_tier1_investor", "has_sequoia", "has_a16z",
+        "investors_count", "is_ai", "has_tier1_investor", "has_sequoia", "has_a16z",
         "has_khosla", "has_thrive", "has_google", "has_softbank", "has_accel", "has_tiger",
         "Select Investors", "valuation_velocity_b"
     ]
     df_clean = df[final_cols].rename(columns={"Select Investors": "select_investors"})
     
+    os.makedirs(os.path.dirname(PROCESSED_DATA_PATH), exist_ok=True)
     df_clean.to_csv(PROCESSED_DATA_PATH, index=False)
-    print(f"Processed dataset saved successfully to {PROCESSED_DATA_PATH}!")
+    print(f"\nProcessed dataset saved successfully to {PROCESSED_DATA_PATH}!")
     print(f"Total processed unicorns: {len(df_clean)}")
+    bay_area_n = int((df_clean["hub_category"] == "SF Bay Area").sum())
+    print(f"SF Bay Area count: {bay_area_n} ({bay_area_n / len(df_clean) * 100:.2f}%)")
     print("\nTop 5 Companies in Cleaned Dataset:")
     print(df_clean[["Company", "valuation_b", "clean_industry", "country", "city", "year_joined", "latitude", "longitude"]].head(5))
+    return df_clean
+
+def clean_data():
+    return clean_and_process()
 
 if __name__ == "__main__":
     clean_and_process()

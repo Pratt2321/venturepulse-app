@@ -1,85 +1,104 @@
 # VenturePulse: Global Startup Valuation & Market Intelligence
 
-> **Reverse-engineering private tech valuations across 1,445 global unicorns (including OpenAI, Anthropic, DeepSeek, and ByteDance) using empirical ML regression and investor network elasticity.**
+> **CMSE 830 Final Project — Empirical valuation benchmarking and unsupervised startup archetype discovery across 1,445 global unicorns.**
 
 ---
 
-## Executive Summary & Research Question
-Unlike public equities where market pricing occurs continuously with transparent price discovery, private tech valuations are historically opaque as they are negotiated behind closed doors.
+## Executive Summary & Research Questions
+Unlike public equities where continuous market trading creates transparent price discovery, private tech valuations are opaque and negotiated off-market. Using verified public metadata from the **CB Insights Global Unicorn Club** (**1,445 deduplicated unicorns** totaling **$7.36 Trillion**), VenturePulse evaluates three core questions:
 
-This project analyzes the latest verified cohort of **1,445 global tech unicorns** (representing over **$7.36 Trillion** in total enterprise valuation) to answer three core empirical questions:
-1. **The Valuation Equation:** *To what extent can a startup's post-money valuation be quantitatively explained by investor network capital, sector, geography, operating tenure, and frontier AI positioning?*
-2. **The Frontier AI Premium:** *Holding operating maturity and geography constant, what is the statistical valuation premium commanded by foundation model creators and generative AI platforms over traditional software?*
-3. **Decacorn Velocity:** *Which companies represent true hyper-scaling outliers (e.g. Anthropic, OpenAI, DeepSeek, Cognition) that scaled to tens or hundreds of billions in record time?*
-
----
-
-## Dataset Provenance & Preprocessing
-* **Primary Source:** Verified dataset derived from **CB Insights Global Unicorn Club** (`cbinsights_unicorns.csv`), tracking active private companies globally valued at **$1 Billion or more**.
-* **Scope & Deduplication:** 1,447 raw rows cleaned and deduplicated to **1,445 unique unicorns** across 55 countries, featuring frontier tech leaders:
-  * **Anthropic** ($965B)
-  * **OpenAI** ($840B)
-  * **ByteDance** ($480B)
-  * **Databricks** ($190B)
-  * **Stripe** ($159B)
-  * **VAST Data** ($80B)
-  * **Revolut** ($75B)
-  * **DeepSeek** ($50B)
-  * **Moonshot AI** ($50B)
-  * **Cognition** ($48B)
-* **Feature Engineering & Data Integrity:**
-  * Cleaned valuations and extracted log-scale targets (Median Valuation: $1.70B).
-  * Mapped geocoding across 320+ global cities and tech hubs.
-  * Extracted Tier-1 investor signals (`has_sequoia`, `has_a16z`, `has_google`, `has_khosla`, `has_thrive`, `has_softbank`, `has_accel`, `has_tiger`).
-  * Engineered frontier AI indicators (`is_ai_frontier`) and annual valuation velocity metrics.
+1. **Log-Scale Modeling vs. Raw OLS:** *Why does modeling raw startup valuations fail under extreme Pareto skew, and how much log-scale variance can public cap-table, sector, geographic hub, and tenure metadata explain?*
+2. **Honest Uncertainty Quantification:** *What is the true out-of-fold residual spread (`std_log_error`) when private revenue and growth financials are unobserved?*
+3. **Unsupervised Startup Archetypes:** *Can TF-IDF + PCA + K-Means clustering over sector and investor networks uncover distinct startup archetypes, and do cluster features improve out-of-fold valuation prediction?*
 
 ---
 
-## Modeling Methodology & Academic Findings
-
-### 1. Power-Law / Log-Scale Transformation
-Venture-backed valuations follow an extreme **Pareto / Power-Law Distribution** (skewness > 8.0). Modeling log(Valuation) stabilizes variance, linearizes multiplicative returns, and guarantees strictly positive valuation predictions.
-
-### 2. Empirical Valuation Drivers (Ridge Elasticity)
-* **Frontier AI Status:** **+79.4%** valuation premium over equivalent non-AI enterprise software.
-* **Sequoia Capital Backing:** **+76.8%** valuation premium.
-* **Google / CapitalG / GV Backing:** **+51.4%** valuation multiplier.
-* **SoftBank Vision Fund:** **+50.3%** valuation multiplier.
-* **Andreessen Horowitz (a16z):** **+48.4%** valuation multiplier.
-* **Accel Partners:** **+47.1%** valuation multiplier.
-* **Thrive Capital:** **+40.3%** valuation multiplier.
-* **SF Bay Area Location:** **+36.2%** valuation uplift over other domestic and international tech hubs (376 unicorns across the Bay Area regional cluster, with 229 in San Francisco proper).
+## Dataset Provenance & Data Hygiene
+- **Primary Source:** `data/raw/cbinsights_unicorns.csv` (`1,447` raw rows, `7` columns: `Company`, `Valuation ($B)`, `Date Joined`, `Country`, `City`, `Industry`, `Select Investors`; no company description column is present in this export).
+- **Deduplication & Date Parsing:** Removed `2` exact duplicate rows (`1,447 -> 1,445` unique unicorns across `55` disclosed countries) and parsed mixed `M/D/YY` and `M/D/YYYY` join dates without median-year imputation.
+- **Explicit Missingness (`"Undisclosed"`):** Removed silent country/city/investor imputations. Missing values are labeled `"Undisclosed"` (`Country: 2 [0.14%]`, `City: 23 [1.59%]`, `Select Investors: 50 [3.46%]`, with `investors_count = 0` when undisclosed).
+- **Unbiased Feature Policy:** Removed hardcoded AI company lists and name-substring heuristics (`is_ai_frontier`). Strict `Industry == "Artificial Intelligence"` yields `0 / 1,445` because CB Insights groups AI firms (e.g., Anthropic, OpenAI) under `Enterprise Tech`.
+- **Geographic Concentration:** **376 SF Bay Area unicorns** (**26.02%** of global unicorns; **48.37%** of total ecosystem value), anchored by **229** in San Francisco and **36** in Palo Alto. Median global valuation: **$1.70B**.
 
 ---
 
-## Key Features of the Streamlit Application
-1. **Interactive Global Map & Macro Landscape:**
-   * Geospatial natural earth scatter map of all 1,445 unicorns worldwide.
-   * Unified 6-industry dark-mode palette (Electric Emerald, Bright Cyan, Coral Pink, Vibrant Purple, Gold/Amber, Muted Slate Grey) with 80% opacity fills and crisp halo borders.
-   * Linked visual breakdown for **Total Valuation by Sector ($B)** and **Top 10 Global Cities by Unicorn Count** spotlighting Silicon Valley concentration.
-2. **The VC Valuation Simulator:** Real-time inference engine powered by our trained **Random Forest Regressor** where users select sector, hub location, company maturity, AI frontier status, and investor backing to compute:
-   * Fair-Market Valuation with an **80% Confidence Interval**.
-   * **Nearest Rival & Cohort Story Card:** Dynamically identifies the single closest real-world unicorn comp via multi-factor distance and calculates global percentile ranking.
-3. **Statistical Diagnostics & Elasticity:** 5-fold cross-validation metrics, Ridge elasticity coefficients with continuous diverging gradient, and academic defense methodology notes.
+## Modeling Results & Analytical Extension
+
+### 1. 5-Fold Out-of-Fold Cross-Validation Benchmark (`target = log(1 + Valuation_$M)`)
+| Model | Target Scale | 5-Fold CV R² (Log) | Log RMSE | OOF `std_log_error` | Dollar RMSE ($M) |
+| :--- | :--- | :---: | :---: | :---: | :---: |
+| **OLS (Raw Valuation)** | Raw `$M` | N/A *(Dollar R² = -0.0338)* | N/A | N/A *(342 negative preds)* | $37,325.61M |
+| **Baseline OLS (Log Target)** | `log(1 + $M)` | 0.0238 | 0.8263 | 0.8266 | $36,723.00M |
+| **Ridge Regression (Tuned, α = 100.0)** | `log(1 + $M)` | 0.0297 | 0.8237 | 0.8240 | $36,782.23M |
+| **Random Forest Regressor** | `log(1 + $M)` | 0.0802 | 0.8020 | 0.8023 | $36,732.56M |
+| **HistGradientBoosting Regressor (Selected)** | `log(1 + $M)` | **0.0843** | **0.8002** | **0.8005** | $36,735.96M |
+
+- **Key Takeaway:** Public metadata explains **8.43%** of log-valuation variance (`HistGradientBoostingRegressor`), yielding a true out-of-fold residual standard deviation of **`std_log_error = 0.8005`**. Prediction intervals in the Streamlit app use this calibrated out-of-fold SD rather than an understated hardcoded constant.
+- **Top Ridge Elasticities (α = 100.0):** Sequoia Capital (`+15.96%`), Tier-1 Investor (`+14.18%`), SF Bay Area (`+13.71%`), Google/GV (`+7.66%`), a16z (`+7.52%`), Tenure (`+6.53%`), Enterprise Tech (`+6.42%`).
+
+### 2. TF-IDF + PCA + K-Means Startup Archetypes
+- **Pipeline:** `TfidfVectorizer(min_df=2, max_features=300)` on combined `clean_industry` + `select_investors` tokens → `PCA(n_components=2)` (`10.90%` variance explained) → `KMeans` (`K = 3..8`).
+- **Optimal Clustering:** **`K = 5`** selected by peak Silhouette Score (**`0.7341`**).
+- **Leakage-Free CV Impact:** Fitting TF-IDF → PCA → K-Means inside each CV fold slightly improved `Ridge Regression` (`0.0297 -> 0.0316`, `+0.0019`), while slightly reducing `Random Forest` (`0.0802 -> 0.0732`, `-0.0071`) and `HistGradientBoosting` (`0.0843 -> 0.0597`, `-0.0246`).
+
+---
+
+## Repository Structure
+```text
+venturepulse-app/
+├── app/
+│   ├── app.py                              # 3-tab Streamlit dashboard (Map, Simulator, Diagnostics & Archetypes)
+│   └── utils/
+│       └── model_loader.py                 # Self-healing data/model loader & calibrated interval inference
+├── data/
+│   ├── download_and_clean.py               # Deduplication, mixed-date parsing, explicit 'Undisclosed' labeling
+│   ├── raw/
+│   │   └── cbinsights_unicorns.csv         # Raw CB Insights dataset (1,447 rows)
+│   └── processed/
+│       ├── cleaned_unicorns.csv            # Cleaned dataset (1,445 rows)
+│       ├── unicorns_with_predictions.csv   # Dataset + OOF predictions, residuals & PCA/cluster columns
+│       └── unicorn_clusters.csv            # 2D PCA coordinates and K=5 cluster archetype labels
+├── figures/
+│   ├── 01_eda_valuation_distribution.png
+│   ├── 02_eda_valuation_by_ai_and_industry.png
+│   ├── 03_eda_valuation_by_investors_and_tenure.png
+│   ├── 04_ols_vs_log_ols.png
+│   ├── 05_model_cv_comparison_and_residuals.png
+│   └── 06_pca_kmeans_clusters.png
+├── models/
+│   ├── train_model.py                      # 5-fold OOF CV benchmark, Ridge elasticity & TF-IDF/PCA/K-Means
+│   ├── valuation_pipeline.pkl              # Trained HistGradientBoosting pipeline & metadata bundle
+│   └── model_metrics.json                  # Exact reproducible CV, OLS, and clustering metrics
+├── notebooks/
+│   ├── 01_eda_and_modeling.ipynb           # Executed final project analysis notebook (all outputs & plots saved)
+│   └── generate_nb.py                      # Script to regenerate the analysis notebook
+├── requirements.txt
+└── README.md
+```
 
 ---
 
 ## Local Quick Start
 
-### 1. Clone & Setup
+### 1. Clone & Install Dependencies
 ```bash
 git clone https://github.com/Pratt2321/venturepulse-app.git
 cd venturepulse-app
 pip install -r requirements.txt
 ```
 
-### 2. Run Pipeline (Optional — Pre-trained Bundle Included)
+### 2. Re-run Data Cleaning & Modeling Pipeline
 ```bash
 python3 data/download_and_clean.py
 python3 models/train_model.py
 ```
 
-### 3. Launch the Streamlit App
+### 3. Re-execute the Analysis Notebook (Optional)
+```bash
+python3 -m jupyter nbconvert --to notebook --execute --inplace notebooks/01_eda_and_modeling.ipynb
+```
+
+### 4. Launch the Streamlit App
 ```bash
 streamlit run app/app.py
 ```
@@ -87,7 +106,13 @@ streamlit run app/app.py
 ---
 
 ## Generative AI Disclosure
-- **Tools Used:** Claude 3.5 Sonnet / Gemini (via Antigravity & Web UI).
-- **Purposes:** Prototyping Streamlit CSS layouts, debugging Plotly continuous color ramp dictionaries, and styling markdown callout containers.
-- **Verification:** All regression mathematical conversions (transforming Ridge beta coefficients to percentage premiums via (exp(beta) - 1) * 100), data hygiene entity checks, duplicate homonym audits, and architectural decisions were manually calculated, verified, and validated against the raw CB Insights dataset.
-- **Personal Contribution:** Conceptualized problem framing, implemented data cleaning/pipeline logic, authored the analytical narrative, and designed the interactive UI.
+> *Template — replace the bracketed placeholders below with your exact prompts, verification notes, and personal contributions before final submission.*
+
+- **AI Tools Used:** `[List exact tools/models used, e.g., Claude / Gemini / GitHub Copilot]`
+- **Exact Prompts & Tasks Assisted:**
+  - `[Paste or summarize the exact prompts used for data hygiene auditing, modeling updates, clustering extension, and Streamlit UI refactoring]`
+  - `[Note any additional prompts used for plotting, debugging, or deployment fixes]`
+- **Verification & Validation Steps Taken:**
+  - `[Describe how you manually inspected raw CSV columns/missingness, verified leakage removal, checked out-of-fold CV metrics, and ran the notebook + Streamlit smoke tests]`
+- **Personal Contributions:**
+  - `[Describe your own problem framing, analytical interpretation, modeling decisions, presentation design, and code authorship]`
