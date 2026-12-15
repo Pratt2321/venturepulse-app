@@ -275,7 +275,6 @@ def train_and_evaluate():
     best_std_log_error = best_stats["std_log_error"]
     print(f"\nSelected Best Model: {best_model_name} (OOF CV R²: {best_cv_r2:.4f}, std_log_error: {best_std_log_error:.4f})")
 
-    # Fit best pipeline on full dataset for production inference
     best_pipeline.fit(X, y_log)
 
     # Also compute an 80/20 held-out reference check for backward-compatible bundle fields

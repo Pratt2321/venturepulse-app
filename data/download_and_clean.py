@@ -489,7 +489,6 @@ def clean_and_process():
     text_desc_cols = [c for c in df.columns if any(k in c.lower() for k in ["desc", "summary", "about", "bio", "text"])]
     print(f"Company description/text column exists: {bool(text_desc_cols)} ({text_desc_cols})")
 
-    # Missingness summary on raw data (before explicit 'Undisclosed' labeling)
     raw_missing = df.isna().sum()
     missing_summary = pd.DataFrame({
         "column": raw_missing.index,
@@ -608,7 +607,6 @@ def clean_and_process():
     # 8. Capital Efficiency & Valuation Velocity Metrics
     df["valuation_velocity_b"] = (df["valuation_b"] / df["tenure_years"]).round(2)
     
-    # 9. Clean Select Columns
     final_cols = [
         "Company", "valuation_b", "valuation_m", "clean_industry", "country", "city",
         "hub_category", "latitude", "longitude", "date_joined", "year_joined", "tenure_years",
