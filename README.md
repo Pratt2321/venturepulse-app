@@ -1,7 +1,5 @@
 # VenturePulse: Global Startup Valuation & Market Intelligence
 
-> **CMSE 830 Final Project — Empirical valuation benchmarking and unsupervised startup archetype discovery across 1,445 global unicorns.**
-
 ---
 
 ## Executive Summary & Research Questions
