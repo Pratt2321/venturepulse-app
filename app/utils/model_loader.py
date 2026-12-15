@@ -5,7 +5,6 @@ import numpy as np
 import pandas as pd
 import streamlit as st
 
-# Locate processed data, cluster coordinates, metrics JSON, and model bundle dynamically
 BASE_DIR = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 DATA_PATHS = [
     "data/processed/unicorns_with_predictions.csv",

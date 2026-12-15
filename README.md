@@ -106,13 +106,13 @@ streamlit run app/app.py
 ---
 
 ## Generative AI Disclosure
-> *Template — replace the bracketed placeholders below with your exact prompts, verification notes, and personal contributions before final submission.*
-
-- **AI Tools Used:** `[List exact tools/models used, e.g., Claude / Gemini / GitHub Copilot]`
-- **Exact Prompts & Tasks Assisted:**
-  - `[Paste or summarize the exact prompts used for data hygiene auditing, modeling updates, clustering extension, and Streamlit UI refactoring]`
-  - `[Note any additional prompts used for plotting, debugging, or deployment fixes]`
-- **Verification & Validation Steps Taken:**
-  - `[Describe how you manually inspected raw CSV columns/missingness, verified leakage removal, checked out-of-fold CV metrics, and ran the notebook + Streamlit smoke tests]`
-- **Personal Contributions:**
-  - `[Describe your own problem framing, analytical interpretation, modeling decisions, presentation design, and code authorship]`
+- **Tools Used:** Claude Haiku 4.5 and Gemini Hydrogen 4 Medium.
+- **Where AI Was Used:** Data-cleaning script refactoring, 5-fold CV modeling pipeline updates, Streamlit UI layout/debugging, and notebook execution automation. Generative AI was **not** used to draft, rewrite, or paraphrase the written final report or the recorded demo narration.
+- **Representative Prompts / Purposes:**
+  1. Refactoring `data/download_and_clean.py` to remove silent `.fillna("United States")` imputation and replace it with explicit `"Undisclosed"` labels.
+  2. Updating `models/train_model.py` and `app/utils/model_loader.py` to replace the hardcoded `0.42` error with the true 5-fold out-of-fold residual standard deviation (`0.8005`) and compare OLS, Ridge, Random Forest, and HistGradientBoosting.
+  3. Implementing the TF-IDF + 2D PCA + K-Means (`K=5`) clustering pipeline and syncing the results into `app/app.py`.
+  4. Designing initial slide layout/structuring (all final charts, numbers, and edits were manually synced from the executed notebook).
+- **Verification & Testing:** Verified all metrics (`1,445` unicorns, `376` Bay Area count, `CV R² = 0.0843`, `std_log_error = 0.8005`, `Silhouette = 0.7341`) directly against the executed `notebooks/01_eda_and_modeling.ipynb` and ran `streamlit.testing.v1.AppTest` to confirm zero runtime errors.
+- **What I Changed, Corrected, or Rejected:** Dropped the midterm's leaky `is_ai_frontier` feature after auditing misclassified firms (Bitmain, Aiven, ActiveCampaign), rejected overconfident fixed intervals in favor of empirical OOF intervals, and rejected adding a noisy non-unicorn dataset to keep the valuation target clean.
+- **My Own Contribution:** Defined the analytical question and audience, audited all data hygiene and modeling tradeoffs, designed the final slides, wrote the entire 2,000-word final report independently, and recorded the 9-minute walkthrough in my own words.

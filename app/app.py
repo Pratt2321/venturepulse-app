@@ -11,14 +11,12 @@ from utils.model_loader import (
     predict_valuation,
 )
 
-# --- Page Config ---
 st.set_page_config(
     page_title="VenturePulse | Global Startup Valuation Intelligence",
     layout="wide",
     initial_sidebar_state="expanded"
 )
 
-# --- Custom Dark Aesthetic CSS ---
 st.markdown("""
 <style>
     @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&display=swap');
@@ -165,7 +163,6 @@ st.markdown("""
 </style>
 """, unsafe_allow_html=True)
 
-# --- Load Data, Metrics & Model Bundle ---
 try:
     df = load_data()
     bundle = load_model_bundle()
@@ -175,7 +172,6 @@ except Exception as e:
     st.error(f"Error loading system files: {e}. Please ensure data/download_and_clean.py and models/train_model.py have executed.")
     st.stop()
 
-# Attach hub_category to clusters_df cleanly when row-aligned with df
 if "hub_category" not in clusters_df.columns:
     if len(clusters_df) == len(df) and (clusters_df["Company"].values == df["Company"].values).all():
         clusters_df["hub_category"] = df["hub_category"].values
@@ -184,7 +180,6 @@ if "hub_category" not in clusters_df.columns:
         clusters_df = clusters_df.merge(hub_lookup, on=["Company", "clean_industry", "valuation_b"], how="left")
         clusters_df["hub_category"] = clusters_df["hub_category"].fillna("Undisclosed")
 
-# --- Top Banner Header ---
 st.markdown(f"""
 <div class="main-header">
     <h1 class="hero-title">VenturePulse: Startup Valuation & Market Intelligence</h1>
@@ -194,7 +189,6 @@ st.markdown(f"""
 </div>
 """, unsafe_allow_html=True)
 
-# --- High Level KPIs (Dynamically computed from processed dataset) ---
 k1, k2, k3, k4, k5 = st.columns(5)
 total_market_cap = float(df["valuation_b"].sum())
 median_val_b = float(df["valuation_b"].median())
@@ -257,7 +251,6 @@ with k5:
 
 st.write("")
 
-# --- Sidebar Controls ---
 st.sidebar.image("https://img.icons8.com/fluency/96/unicorn.png", width=64)
 st.sidebar.title("VenturePulse Filters")
 st.sidebar.markdown(f"Exploring **{len(df):,}** deduplicated unicorns worldwide.")
@@ -280,7 +273,6 @@ min_val = st.sidebar.slider(
     step=5.0
 )
 
-# Apply global filters for visualizations
 filtered_df = df.copy()
 if selected_industry != "All Sectors":
     filtered_df = filtered_df[filtered_df["clean_industry"] == selected_industry]
@@ -288,24 +280,17 @@ if selected_hub != "All Hubs":
     filtered_df = filtered_df[filtered_df["hub_category"] == selected_hub]
 filtered_df = filtered_df[filtered_df["valuation_b"] >= min_val]
 
-# --- Main Tabs ---
 tab1, tab2, tab3 = st.tabs([
     "Global Unicorn Map",
     "The VC Valuation Simulator",
     "Model Diagnostics & Startup Archetypes"
 ])
 
-# =====================================================================
-# TAB 1: Global Map & Macro Landscape
-# =====================================================================
+# TAB 1: Global Map
 with tab1:
     st.subheader("Global Headquarters of the World's Billion-Dollar Startups")
     st.markdown(f"Displaying **{len(filtered_df):,}** active unicorns worldwide. Bubble sizes are log-scaled to compress massive trillion-dollar outliers like Anthropic (\\$965B) and OpenAI (\\$840B) so early-stage unicorns remain clearly readable across every hub.")
 
-    # High-contrast, colorblind-friendly color spectrum specified for dark-mode map
-    # Fills: 68% alpha opacity for dense multi-layered cluster visibility
-    # 1. Unified 6-Industry Categorical Palette (Map + "Total Valuation by Sector ($B)" chart)
-    # Linked visual legend without neon glare
     INDUSTRY_DISPLAY_MAP = {
         "Consumer & Retail": "Consumer & Retail",
         "Healthcare & Life Sciences": "Hardware & Life Sciences",
@@ -327,7 +312,6 @@ with tab1:
         "Other": "#64748B",                      # Muted Slate Grey
     }
 
-    # Sort so smallest circles are rendered first and massive titans render on top
     map_data = filtered_df.sort_values(by="valuation_b", ascending=True).copy()
     map_data["Industry"] = map_data["clean_industry"].map(INDUSTRY_DISPLAY_MAP).fillna(map_data["clean_industry"])
 
@@ -372,7 +356,6 @@ with tab1:
         template="plotly_dark",
         color_discrete_map=INDUSTRY_HEX_COLORS
     )
-    # 2. Map Marker Polish: ~0.80 opacity with thin white border
     fig_map.update_traces(
         marker=dict(
             opacity=0.80,
@@ -385,7 +368,6 @@ with tab1:
         showocean=True, oceancolor="#090D16",
         showcountries=True, countrycolor="#1E293B"
     )
-    # Reduce space between the map and industry key
     fig_map.update_layout(
         margin={"r": 0, "t": 10, "l": 0, "b": 0},
         height=500,
@@ -419,7 +401,6 @@ with tab1:
             color="Industry",
             color_discrete_map=INDUSTRY_HEX_COLORS
         )
-        # 3. Flip Sort Order: categoryorder="total ascending" on y-axis so Enterprise Tech & AI is at the top
         fig_sec.update_yaxes(categoryorder="total ascending")
         fig_sec.update_layout(height=380, margin=dict(l=0, r=0, t=10, b=0), showlegend=False)
         st.plotly_chart(fig_sec, use_container_width=True)
@@ -431,7 +412,6 @@ with tab1:
         city_counts.columns = ["City", "Count"]
         city_counts = city_counts.sort_values(by="Count", ascending=True).copy()
         
-        # 4. Focal-highlight categorical scheme:
         # San Francisco & Palo Alto in Electric Sky Blue (#38BDF8), remaining 8 in Steel Slate (#475569)
         city_colors = [
             "#38BDF8" if c in ["San Francisco", "Palo Alto"] else "#475569"
@@ -450,9 +430,7 @@ with tab1:
         fig_city.update_layout(height=380, margin=dict(l=0, r=0, t=10, b=0), showlegend=False)
         st.plotly_chart(fig_city, use_container_width=True)
 
-# =====================================================================
 # TAB 2: The VC Valuation Simulator
-# =====================================================================
 with tab2:
     st.subheader("Interactive Valuation & Cap Table Simulator")
     st.markdown(f"""
@@ -543,7 +521,6 @@ with tab2:
             f"The 80% interval (±1.28 × {std_log_err:.4f} log units) is intentionally wide because private revenue, ARR, and growth rates are unobserved."
         )
 
-        # Dynamic Lead VC Narrative
         selected_vcs = []
         if has_seq: selected_vcs.append("Sequoia Capital")
         if has_a16: selected_vcs.append("a16z")
@@ -565,7 +542,6 @@ with tab2:
 
         cohort_pct = int((df["valuation_b"] < pred_val_b).mean() * 100)
 
-        # Dynamic nearest comp via normalized multi-factor distance (valuation + age + hub)
         comp_subset = df[df["clean_industry"] == sim_ind].copy()
         val_dist = np.abs(np.log(comp_subset["valuation_b"]) - np.log(max(pred_val_b, 0.01)))
         tenure_std = df["tenure_years"].std() or 1.0
@@ -577,7 +553,6 @@ with tab2:
         nearest_comp_name = nearest_row["Company"]
         nearest_comp_val = nearest_row["valuation_b"]
 
-        # UI Story Card Container
         st.markdown(f"""
         <div style="background-color: #1E293B; border-left: 4px solid #38BDF8; padding: 18px 22px; border-radius: 8px; margin-top: 10px; box-shadow: 0 4px 15px rgba(0, 0, 0, 0.25);">
             <div style="font-size: 0.85rem; text-transform: uppercase; letter-spacing: 0.05em; color: #38BDF8; font-weight: 700; margin-bottom: 8px;">
@@ -590,9 +565,7 @@ with tab2:
         """, unsafe_allow_html=True)
 
 
-# =====================================================================
 # TAB 3: Model Diagnostics & Startup Archetypes
-# =====================================================================
 with tab3:
     st.subheader("5-Fold Cross-Validation Model Comparison")
     st.markdown(f"""
@@ -775,13 +748,3 @@ with tab3:
             "Adding TF-IDF/PCA/K-Means cluster features inside each CV fold slightly improved linear **Ridge** (+0.0019), "
             "while slightly hurting tree ensembles (Random Forest -0.0071, HistGradientBoosting -0.0246) that already partition sector and investor features directly."
         )
-
-    with st.expander("Methodology & Academic Defense Notes (Click to expand)"):
-        st.markdown(f"""
-        1. **Power-Law Dynamics & Log-Scale Modeling:**
-           Raw OLS on dollar valuations yields Dollar $R^2 = {ols_cmp['raw_ols']['dollar_r2']:.4f}$ and produces **{ols_cmp['raw_ols']['negative_predictions']} impossible negative predictions**. Modeling $\\log(1 + \\text{{Valuation}}_{{\\$M}})$ eliminates negative predictions and improves Log CV $R^2$ to **{metrics['best_model']['cv_r2_log']:.4f}** ({metrics['best_model']['model_name']}).
-        2. **Data Hygiene & Unbiased Labeling:**
-           Exact duplicate rows were removed (`1,447 -> {len(df):,}`), missing geographies/investors are explicitly labeled `"Undisclosed"`, and leaky company-name keyword matching was removed (this CB Insights export groups AI companies under `Enterprise Tech`).
-        3. **Honest Prediction Uncertainty:**
-           Public cap-table and hub metadata explains ~{metrics['best_model']['cv_r2_log']*100:.1f}% of log-valuation variance, yielding an out-of-fold residual standard deviation of **{metrics['best_model']['std_log_error']:.4f}** log units because private revenue and growth metrics are unobserved.
-        """)
